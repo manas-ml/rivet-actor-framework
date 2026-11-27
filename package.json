@@ -1,0 +1,26 @@
+{
+	"name": "rivet-actor-framework-poc",
+	"version": "0.1.0",
+	"private": true,
+	"type": "module",
+	"description": "Proof of concept evaluating Rivet Actors (rivetkit) with a multi-tenant chat app",
+	"scripts": {
+		"dev": "tsx --watch src/server.ts",
+		"start": "tsx src/server.ts",
+		"cli": "tsx src/cli.ts",
+		"test": "vitest run",
+		"check-types": "tsc --noEmit"
+	},
+	"engines": {
+		"node": ">=22"
+	},
+	"dependencies": {
+		"rivetkit": "3.1.1"
+	},
+	"devDependencies": {
+		"@types/node": "^22.13.9",
+		"tsx": "^4.19.2",
+		"typescript": "^5.7.3",
+		"vitest": "^3.1.1"
+	}
+}
