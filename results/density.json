@@ -1,0 +1,17 @@
+{
+  "name": "density",
+  "title": "density",
+  "checks": [
+    {
+      "name": "experiment ran to completion",
+      "pass": false,
+      "detail": "Actor stopped before accepting the request."
+    }
+  ],
+  "metrics": {
+    "duration_s": 90.86
+  },
+  "notes": [],
+  "pass": false,
+  "ranAt": "2026-11-27T04:53:34.480Z"
+}
