@@ -202,6 +202,25 @@ export class ServerHarness {
 		return this.start(extraEnv);
 	}
 
+	/**
+	 * Resident memory of the node process and everything it spawned (the
+	 * embedded engine, services), plus the separate engine if there is one.
+	 */
+	memory(): { pid: number; name: string; rssKb: number }[] {
+		const roots = [this.child?.pid, this.engine?.pid].filter((p): p is number => p !== undefined);
+		const pids = [...new Set(roots.flatMap((pid) => [pid, ...descendants(pid)]))];
+		return pids.flatMap((pid) => {
+			try {
+				const status = readFileSync(`/proc/${pid}/status`, "utf8");
+				const name = /^Name:\s+(.+)$/m.exec(status)?.[1] ?? "?";
+				const rssKb = Number(/^VmRSS:\s+(\d+)/m.exec(status)?.[1] ?? 0);
+				return [{ pid, name, rssKb }];
+			} catch {
+				return [];
+			}
+		});
+	}
+
 	/** Every trace event written so far (from every process of this harness). */
 	trace(): TraceEvent[] {
 		if (!existsSync(this.tracePath)) return [];

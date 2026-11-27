@@ -1,0 +1,45 @@
+{
+  "name": "fanout",
+  "title": "Broadcast latency to many connected clients",
+  "checks": [
+    {
+      "name": "[100] every listener got every message, in order",
+      "pass": true,
+      "detail": "0 missing of 2000"
+    },
+    {
+      "name": "[500] every listener got every message, in order",
+      "pass": true,
+      "detail": "0 missing of 10000"
+    },
+    {
+      "name": "[1000] every listener got every message, in order",
+      "pass": true,
+      "detail": "0 missing of 20000"
+    }
+  ],
+  "metrics": {
+    "n100_connect_all_ms": 333.36,
+    "n100_latency_p50_ms": 20.24,
+    "n100_latency_p99_ms": 40.79,
+    "n100_all_delivered_p50_ms": 22.02,
+    "n100_all_delivered_max_ms": 41.33,
+    "n100_server_rss_mb": 257.99,
+    "n500_connect_all_ms": 1182.18,
+    "n500_latency_p50_ms": 23.43,
+    "n500_latency_p99_ms": 33.76,
+    "n500_all_delivered_p50_ms": 27.85,
+    "n500_all_delivered_max_ms": 35.27,
+    "n500_server_rss_mb": 343.42,
+    "n1000_connect_all_ms": 2180.12,
+    "n1000_latency_p50_ms": 27.45,
+    "n1000_latency_p99_ms": 42.75,
+    "n1000_all_delivered_p50_ms": 36.1,
+    "n1000_all_delivered_max_ms": 46.83,
+    "n1000_server_rss_mb": 413.14,
+    "duration_s": 28.02
+  },
+  "notes": [],
+  "pass": true,
+  "ranAt": "2026-11-27T04:51:32.432Z"
+}

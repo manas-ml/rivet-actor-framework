@@ -137,3 +137,15 @@ export const lab = actor({
 		ping: (): number => process.pid,
 	},
 });
+
+/**
+ * Experiment-only: the smallest possible actor (no database, one number in
+ * memory), to compare memory per actor against `lab`, which opens SQLite.
+ */
+export const lite = actor({
+	options: { name: "Lite", icon: "feather", sleepTimeout: life.sleepTimeout },
+	createVars: () => ({ hits: 0 }),
+	actions: {
+		ping: (c): number => ++c.vars.hits,
+	},
+});

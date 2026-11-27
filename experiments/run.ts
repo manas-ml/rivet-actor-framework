@@ -7,6 +7,8 @@ const EXPERIMENTS = {
 	"crash-recovery": () => import("./crash-recovery.ts"),
 	concurrency: () => import("./concurrency.ts"),
 	scheduling: () => import("./scheduling.ts"),
+	fanout: () => import("./fanout.ts"),
+	density: () => import("./density.ts"),
 } as const;
 
 type Name = keyof typeof EXPERIMENTS;
