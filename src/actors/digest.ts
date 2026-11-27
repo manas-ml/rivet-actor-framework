@@ -2,7 +2,9 @@ import { type ActionContextOf, actor } from "rivetkit";
 import { db, type RawAccess } from "rivetkit/db";
 import { config } from "../config.ts";
 import type { Registry } from "../registry.ts";
+import { trace } from "../trace.ts";
 import type { ChatMessage, Summary } from "../types.ts";
+import { lifecycle } from "./lifecycle.ts";
 
 export type DigestStats = {
 	unbatched: number;
@@ -16,6 +18,8 @@ type BatchRow = {
 	attempts: number;
 }
 
+const life = lifecycle("digest");
+
 /**
  * Summarizes a room's messages in batches, one actor per [tenant, roomId].
  *
@@ -28,7 +32,9 @@ type BatchRow = {
  * that have not reported back, so a lost job is retried instead of dropped.
  */
 export const digest = actor({
-	options: { name: "Digest", icon: "file-lines" },
+	options: { name: "Digest", icon: "file-lines", sleepTimeout: life.sleepTimeout },
+	onWake: life.onWake,
+	onSleep: life.onSleep,
 
 	db: db({
 		onMigrate: async (db) => {
@@ -102,6 +108,7 @@ export const digest = actor({
 					"UPDATE flush SET scheduled = 1 WHERE id = 1 AND scheduled = 0 RETURNING id",
 				);
 				if (claimed.length > 0) {
+					trace("flush-scheduled", { actor: "digest", key: c.key, dueAt: Date.now() + digestFlushMs });
 					await c.schedule.after(digestFlushMs, "flush");
 				}
 			}
@@ -109,6 +116,7 @@ export const digest = actor({
 
 		/** Cuts batches from whatever is waiting, however few messages. */
 		flush: async (c): Promise<number> => {
+			trace("flush", { actor: "digest", key: c.key });
 			await c.db.execute("UPDATE flush SET scheduled = 0 WHERE id = 1");
 			const started: string[] = [];
 			for (;;) {
@@ -147,7 +155,11 @@ export const digest = actor({
 				now,
 				batchId,
 			);
-			if (!row) return false;
+			if (!row) {
+				trace("batch-complete-duplicate", { actor: "digest", key: c.key, batchId });
+				return false;
+			}
+			trace("batch-complete", { actor: "digest", key: c.key, batchId });
 
 			// The summary replaces the raw messages; the room keeps the originals.
 			await c.db.execute("DELETE FROM pending WHERE batch_id = ?", batchId);
@@ -172,6 +184,7 @@ export const digest = actor({
 
 		/** Cron action: re-wakes jobs that have not reported back in time. */
 		retryStuckBatches: async (c): Promise<number> => {
+			trace("retry-cron", { actor: "digest", key: c.key });
 			const cutoff = Date.now() - config().digestStuckAfterMs;
 			const stuck = await c.db.execute<BatchRow>(
 				`UPDATE batches SET attempts = attempts + 1, created_at = ?
@@ -244,6 +257,7 @@ async function cutBatch(db: RawAccess, minSize: number): Promise<string | null> 
 				digestBatchSize,
 			);
 			const ids = claimed.map((r) => r.message_id);
+			trace("batch-cut", { actor: "digest", batchId, size: ids.length });
 			await tx.execute(
 				`INSERT INTO batches (batch_id, status, created_at, message_count, first_message_id, last_message_id)
 				VALUES (?, 'running', ?, ?, ?, ?)`,

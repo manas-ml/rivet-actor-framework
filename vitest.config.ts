@@ -4,6 +4,7 @@ export default defineConfig({
 	test: {
 		// Each test file starts its own registry and local engine.
 		fileParallelism: false,
+		setupFiles: ["./tests/isolated-engine.ts"],
 		testTimeout: 30_000,
 		hookTimeout: 60_000,
 		env: {

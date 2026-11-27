@@ -2,6 +2,9 @@ import { actor } from "rivetkit";
 import { db } from "rivetkit/db";
 import { config } from "../config.ts";
 import type { RateLimitResult } from "../types.ts";
+import { lifecycle } from "./lifecycle.ts";
+
+const life = lifecycle("rateLimiter");
 
 /**
  * Fixed-window rate limiter, one actor per [tenant, userId].
@@ -11,7 +14,9 @@ import type { RateLimitResult } from "../types.ts";
  * would lose updates under load (Phase 2 measures exactly that).
  */
 export const rateLimiter = actor({
-	options: { name: "Rate Limiter", icon: "gauge" },
+	options: { name: "Rate Limiter", icon: "gauge", sleepTimeout: life.sleepTimeout },
+	onWake: life.onWake,
+	onSleep: life.onSleep,
 
 	db: db({
 		onMigrate: async (db) => {

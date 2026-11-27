@@ -3,11 +3,14 @@ import { db } from "rivetkit/db";
 import { config } from "../config.ts";
 import type { Registry } from "../registry.ts";
 import type { ChatMessage, Summary } from "../types.ts";
+import { lifecycle } from "./lifecycle.ts";
 
 export type RoomConnParams = {
 	/** Omit for anonymous, read-only access. */
 	username?: string;
 };
+
+const life = lifecycle("room");
 
 /**
  * A chat room, one actor per [tenant, roomId].
@@ -19,7 +22,9 @@ export type RoomConnParams = {
  *   the room's digest actor and reported to the tenant's room index.
  */
 export const room = actor({
-	options: { name: "Chat Room", icon: "comments" },
+	options: { name: "Chat Room", icon: "comments", sleepTimeout: life.sleepTimeout },
+	onWake: life.onWake,
+	onSleep: life.onSleep,
 
 	db: db({
 		onMigrate: async (db) => {

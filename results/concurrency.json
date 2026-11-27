@@ -1,0 +1,66 @@
+{
+  "name": "concurrency",
+  "title": "Lost updates, burst limits and throughput on one actor",
+  "checks": [
+    {
+      "name": "incrementSqlNaive loses updates (the pitfall is real)",
+      "pass": true,
+      "detail": "100 calls, final 3, lost 97"
+    },
+    {
+      "name": "incrementSqlAtomic loses nothing",
+      "pass": true,
+      "detail": "100 calls, final 100, lost 0"
+    },
+    {
+      "name": "incrementSqlTransaction loses nothing",
+      "pass": true,
+      "detail": "100 calls, final 100, lost 0"
+    },
+    {
+      "name": "incrementVarsNaive loses updates (the pitfall is real)",
+      "pass": true,
+      "detail": "100 calls, final 16, lost 84"
+    },
+    {
+      "name": "incrementVarsSync loses nothing",
+      "pass": true,
+      "detail": "100 calls, final 100, lost 0"
+    },
+    {
+      "name": "burst incrementSqlAtomic: every call applied or rejected, none lost",
+      "pass": true,
+      "detail": "134 + 366"
+    },
+    {
+      "name": "burst incrementVarsSync: every call applied or rejected, none lost",
+      "pass": true,
+      "detail": "500 + 0"
+    }
+  ],
+  "metrics": {
+    "incrementSqlNaive_lost_of_100": 97,
+    "incrementSqlNaive_ops_per_s": 162.19,
+    "incrementSqlAtomic_lost_of_100": 0,
+    "incrementSqlAtomic_ops_per_s": 164.47,
+    "incrementSqlTransaction_lost_of_100": 0,
+    "incrementSqlTransaction_ops_per_s": 164.89,
+    "incrementVarsNaive_lost_of_100": 84,
+    "incrementVarsNaive_ops_per_s": 169.77,
+    "incrementVarsSync_lost_of_100": 0,
+    "incrementVarsSync_ops_per_s": 167.21,
+    "burst_incrementSqlAtomic_rejected_of_500": 366,
+    "burst_incrementVarsSync_rejected_of_500": 0,
+    "sequential_write_ops_per_s": 103.61,
+    "sequential_write_p50_ms": 9.33,
+    "sequential_write_p95_ms": 11.93,
+    "sequential_noop_ops_per_s": 134.23,
+    "duration_s": 20.76
+  },
+  "notes": [
+    "burst of 500 incrementSqlAtomic: 134 applied, rejected: {\"sqlite.transaction_queue_full\":366}",
+    "burst of 500 incrementVarsSync: 500 applied, rejected: {}"
+  ],
+  "pass": true,
+  "ranAt": "2026-11-27T04:14:47.448Z"
+}

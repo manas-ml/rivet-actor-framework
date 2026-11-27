@@ -10,5 +10,5 @@
 		"skipLibCheck": true,
 		"allowImportingTsExtensions": true
 	},
-	"include": ["src/**/*", "tests/**/*", "vitest.config.ts"]
+	"include": ["src/**/*", "tests/**/*", "experiments/**/*", "vitest.config.ts"]
 }

@@ -9,7 +9,8 @@
 		"start": "tsx src/server.ts",
 		"cli": "tsx src/cli.ts",
 		"test": "vitest run",
-		"check-types": "tsc --noEmit"
+		"check-types": "tsc --noEmit",
+		"exp": "tsx experiments/run.ts"
 	},
 	"engines": {
 		"node": ">=22"

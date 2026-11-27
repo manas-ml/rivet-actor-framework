@@ -1,0 +1,118 @@
+{
+  "name": "crash-recovery",
+  "title": "Workflow resumes after SIGKILL mid-step",
+  "checks": [
+    {
+      "name": "[node] killed while summarize was running",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "[node] completed steps are not rerun",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "[node] the interrupted step reruns once",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "[node] later steps run once, in the new process",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "[node] no duplicate completion",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "[node] exactly one summary was saved",
+      "pass": true,
+      "detail": "3 messages from ada (3 words). Last: \"gamma\""
+    },
+    {
+      "name": "[node] room history survived the crash",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "[node] the job actor destroyed itself (and its watchdog with it)",
+      "pass": true,
+      "detail": "actor.not_found"
+    },
+    {
+      "name": "[machine] killed while summarize was running",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "[machine] completed steps are not rerun",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "[machine] the interrupted step reruns once",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "[machine] later steps run once, in the new process",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "[machine] no duplicate completion",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "[machine] exactly one summary was saved",
+      "pass": true,
+      "detail": "3 messages from ada (3 words). Last: \"gamma\""
+    },
+    {
+      "name": "[machine] room history survived the crash",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "[machine] the job actor destroyed itself (and its watchdog with it)",
+      "pass": true,
+      "detail": "actor.not_found"
+    },
+    {
+      "name": "[nowatchdog] killed while summarize was running",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "[nowatchdog] without a wake source the job does not resume (60 s after restart)",
+      "pass": true,
+      "detail": "no step ran in the new process"
+    },
+    {
+      "name": "[nowatchdog] a single request wakes it and the workflow finishes",
+      "pass": true,
+      "detail": ""
+    }
+  ],
+  "metrics": {
+    "node_restart_to_ready_ms": 2208,
+    "node_ready_to_job_wake_ms": 14691,
+    "node_crash_to_summary_ms": 18767,
+    "machine_restart_to_ready_ms": 18073,
+    "machine_ready_to_job_wake_ms": -2239,
+    "machine_crash_to_summary_ms": 19898,
+    "nowatchdog_restart_to_ready_ms": 2209,
+    "nowatchdog_poke_to_done_ms": 3573,
+    "duration_s": 132.09
+  },
+  "notes": [
+    "[node] step runs before/after crash: load-job 1/0, fetch-messages 1/0, summarize 1/1, deliver 0/1, destroy 0/1",
+    "[machine] step runs before/after crash: load-job 1/0, fetch-messages 1/0, summarize 1/1, deliver 0/1, destroy 0/1"
+  ],
+  "pass": true,
+  "ranAt": "2026-11-27T04:13:07.517Z"
+}

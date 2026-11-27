@@ -1,6 +1,9 @@
 import { actor } from "rivetkit";
 import { db } from "rivetkit/db";
 import type { RoomInfo } from "../types.ts";
+import { lifecycle } from "./lifecycle.ts";
+
+const life = lifecycle("roomIndex");
 
 /**
  * Coordinator actor, one per tenant: an index of that tenant's rooms.
@@ -8,7 +11,9 @@ import type { RoomInfo } from "../types.ts";
  * rooms never has to wake every room actor.
  */
 export const roomIndex = actor({
-	options: { name: "Room Index", icon: "list" },
+	options: { name: "Room Index", icon: "list", sleepTimeout: life.sleepTimeout },
+	onWake: life.onWake,
+	onSleep: life.onSleep,
 
 	db: db({
 		onMigrate: async (db) => {

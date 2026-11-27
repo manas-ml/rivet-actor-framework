@@ -1,0 +1,54 @@
+{
+  "name": "sleep-wake",
+  "title": "Data survives sleep; wake latency",
+  "checks": [
+    {
+      "name": "room history survives sleep",
+      "pass": true,
+      "detail": "3 messages after wake"
+    },
+    {
+      "name": "the read woke the room",
+      "pass": true,
+      "detail": "1 wake event(s) after sleep"
+    },
+    {
+      "name": "presence (c.vars) is reset by sleep",
+      "pass": true,
+      "detail": "before: [ada]"
+    },
+    {
+      "name": "an open connection prevents sleep (4 s = 4x timeout)",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "the actor sleeps once the connection closes",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "each sleeping actor woke exactly once more",
+      "pass": true,
+      "detail": "60 wake events for 30 actors"
+    }
+  ],
+  "metrics": {
+    "room_sleep_after_disconnect_ms": 1006,
+    "create_p50_ms": 23.85,
+    "create_p95_ms": 30.56,
+    "create_max_ms": 40.92,
+    "wake_p50_ms": 24.26,
+    "wake_p95_ms": 35.4,
+    "wake_max_ms": 39.39,
+    "warm_p50_ms": 7.43,
+    "warm_p95_ms": 9.56,
+    "warm_max_ms": 9.95,
+    "duration_s": 19.03
+  },
+  "notes": [
+    "Latencies are client round trips through the local gateway (HTTP action call), so they include more than the actor start itself."
+  ],
+  "pass": true,
+  "ranAt": "2026-11-27T04:31:00.700Z"
+}

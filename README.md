@@ -8,8 +8,8 @@ measure Rivet's claims about durability, concurrency, fan-out and density.
 | Phase | Scope | Status |
 |---|---|---|
 | 1 | Actors, CLI client, tests | **Done** |
-| 2 | Data survives sleep, crash recovery, concurrency, scheduling across restarts | Next |
-| 3 | Realtime fan-out, density and cold start, developer experience, findings write-up | |
+| 2 | Data survives sleep, crash recovery, concurrency, scheduling across restarts | **Done**, see [Phase 2 results](#phase-2-results) |
+| 3 | Realtime fan-out, density and cold start, developer experience, findings write-up | Next |
 
 ## Run it
 
@@ -32,6 +32,13 @@ npm run cli -- summaries acme general
 npm run cli -- rooms acme
 ```
 
+Phase 2 experiments (each starts its own isolated server, about 9 minutes in all):
+
+```sh
+npm run exp                      # all; writes results/<name>.json
+npm run exp -- crash-recovery    # or sleep-wake, concurrency, scheduling
+```
+
 ## Actors
 
 ```
@@ -50,7 +57,8 @@ client ──connect──▶ room [tenant, room] ──consume──▶ rateLim
 | `roomIndex` (`src/actors/room-index.ts`) | `[tenant]` | Coordinator pattern: rooms register on `onCreate` and report activity, so listing rooms never wakes them |
 | `rateLimiter` (`src/actors/rate-limiter.ts`) | `[tenant, userId]` | Fixed window done in one atomic `UPDATE … RETURNING`, so concurrent calls don't lose updates |
 | `digest` (`src/actors/digest.ts`) | `[tenant, roomId]` | A durable job queue in SQLite; batches are cut in a transaction; `c.schedule.after` flushes partial batches; `c.cron.every` retries stuck jobs; idempotent `ingest` and `completeBatch` |
-| `digestJob` (`src/actors/digest-job.ts`) | `[tenant, roomId, batchId]` | One-shot durable workflow (`load-job → fetch-messages → summarize → deliver → destroy`) that destroys itself when done |
+| `digestJob` (`src/actors/digest-job.ts`) | `[tenant, roomId, batchId]` | One-shot durable workflow (`load-job → fetch-messages → summarize → deliver → destroy`) that destroys itself when done; a watchdog cron wakes it so it resumes after a crash (see Phase 2) |
+| `lab` (`src/actors/lab.ts`) | any | Used only by the experiments: broken and correct counters, and probes that record when schedules and cron fire |
 
 The summarizer (`src/summarizer.ts`) is a stub that only simulates LLM latency,
 so no API key is needed. Settings such as batch size, flush delay and rate limit
@@ -90,12 +98,105 @@ What we learned while building, beyond what the docs say up front:
      suite takes about 30 s.
    - Vitest's fake timers don't drive the scheduler, so tests poll.
    - The engine's `rivet-services` process **outlives the Vitest run**. It then
-     blocks `npm run dev` with `Services failed to start`. Workaround:
-     `pkill -f rivet-services`.
+     blocks `npm run dev` with `Services failed to start`. Fixed in Phase 2:
+     `tests/isolated-engine.ts` gives the test run its own `HOME` (the engine
+     keeps its data in `$HOME/.rivetkit`) and port, and sets
+     `RIVET_RUN_SERVICES=0`. Nothing is left running after `npm test`.
    - Rejected actions log `unhandled action promise rejection` warnings even
      when the client handles the `UserError`.
 8. **Data survives restarts locally.** Messages and summaries were still there
    after stopping and restarting `npm run dev`.
+
+## Phase 2 results
+
+Four experiments in `experiments/`, run with `npm run exp`. Each one starts its
+own server in a child process, with its own engine data (a temporary `HOME`)
+and port, and kills or stops it as needed. Actors write trace events to
+`$EXPERIMENT_LOG` (`src/trace.ts`), so an experiment can see which steps ran in
+which process across a crash. Machine-readable results are in `results/`.
+
+There are two ways to crash (`experiments/lib/server.ts`):
+- **Machine crash** (`engine: "embedded"`, as in `npm run dev`): `SIGKILL`
+  the node and the engine it spawned.
+- **Node crash** (`engine: "separate"`, like production): `rivet-engine`
+  runs as its own process (started with the same `RIVET__*` settings RivetKit
+  uses locally, including a 7 s node-lost threshold), the node connects to it
+  with `RIVET_ENDPOINT`, and only the node is killed.
+
+Numbers are from one machine, local engine, client round trips included. They
+show orders of magnitude, not production performance.
+
+### 1. Sleep and wake (`experiments/sleep-wake.ts`): 6/6 checks pass
+
+- An actor sleeps about 1.0 s after its last connection closes (with
+  `sleepTimeout` 1 s). SQLite data survives sleep; `c.vars` (presence) is reset.
+- An open connection keeps an actor awake (no sleep in 4x the timeout).
+- Client round trip, p50 / p95: create a new actor **22 / 35 ms**, wake a
+  sleeping one **23 / 28 ms**, call an awake one **7.5 / 10 ms**. So a wake costs
+  about 15 ms more than a call to an awake actor.
+
+### 2. Crash recovery (`experiments/crash-recovery.ts`): 19/19 checks pass
+
+A digest job is killed in the middle of its 8 s `summarize` step. Then a new
+node starts on the same data, and nothing calls the job.
+
+| Scenario | Restart to ready | Crash to summary |
+|---|---|---|
+| Node crash, engine keeps running, watchdog 5 s | 2.2 s | ~19 s |
+| Machine crash (node + engine), watchdog 5 s | ~18 s | ~20 s |
+| Node crash, **no watchdog** (control) | 2.2 s | never: no step ran in the 60 s after restart; one request then finished it in 3.6 s |
+
+In both recovering scenarios the workflow did exactly what the docs promise:
+- completed steps (`load-job`, `fetch-messages`) were not rerun
+- the interrupted step (`summarize`) ran once more
+- `deliver` and `destroy` ran once
+- exactly one summary was saved, and the job actor destroyed itself
+
+**Key finding: Rivet does not restart actors that were running when their node
+died.** The engine notices the dead node (7 s threshold locally), ends those
+actors' runs, and then waits. An actor comes back only on its next request or
+schedule. A durable workflow that nothing calls never resumes. The fix is to
+give it a wake source: `digestJob` now installs a watchdog `cron.every` in
+`onCreate`, which disappears when the job destroys itself
+(`DIGEST_JOB_WATCHDOG_MS`, minimum 5 s). The digest's stuck-batch retry cron is
+a second layer. Any long-running workflow in a real app needs the same pattern.
+
+A machine crash also slows the engine's next start: about 18 s, against 2–4 s
+after a clean stop or for a fresh engine.
+
+### 3. Concurrency on one actor (`experiments/concurrency.ts`): 7/7 checks pass
+
+| 100 concurrent increments | Lost updates |
+|---|---|
+| SQL read, `await`, write (`incrementSqlNaive`) | **97** |
+| Single `UPDATE … SET n = n + 1` | 0 |
+| Read + write in `db.transaction` | 0 |
+| `c.vars` read, `await`, write (`incrementVarsNaive`) | **84** |
+| `c.vars` change with no `await` in between | 0 |
+
+- **SQLite queue limit:** 500 concurrent writes to one actor: 134 applied, 366
+  rejected with `sqlite.transaction_queue_full`. This also happens without an
+  explicit transaction, and the client sees only "An internal error occurred".
+  No write was half-applied. The same burst of in-memory updates all succeeds.
+  So callers that burst into one actor need backpressure or retries, or the
+  writes should be batched.
+- **Throughput:** about 165–180 actions/s per actor whether or not the action
+  writes to SQLite. That points at the per-actor call path, not SQLite.
+  Sequential durable write: p50 9.3 ms, p95 12 ms (round trip).
+
+### 4. Scheduling across downtime (`experiments/scheduling.ts`): 13/13 checks pass
+
+- A `schedule.after` that came due while the server was down fired
+  **exactly once**, after a machine crash, a node crash and a clean stop. It
+  fired as soon as the actor could run again: about 0 s after ready for a
+  machine crash or clean stop, and about 6 s after ready for a node crash (the
+  engine first has to declare the old node dead).
+- `cron.every` (5 s) with about 3 slots missed during downtime: **the missed
+  slots were coalesced into one catch-up run**, then the 5 s cadence came back
+  exactly. No slot ran twice. The catch-up run came 0.4 s after ready on a node
+  crash, but about 18 s after ready on a machine crash.
+- The digest's flush timer, due during a crash, still produced its summary
+  after restart.
 
 ## Known gaps (on purpose, for now)
 
