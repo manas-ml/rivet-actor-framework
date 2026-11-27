@@ -123,7 +123,8 @@ There are two ways to crash (`experiments/lib/server.ts`):
   uses locally, including a 7 s node-lost threshold), the node connects to it
   with `RIVET_ENDPOINT`, and only the node is killed.
 
-Numbers are from one machine, local engine, client round trips included. They
+Numbers are from one machine, local engine, client round trips included, over
+the separate runs and one full `npm run exp` run (45/45 checks passed). They
 show orders of magnitude, not production performance.
 
 ### 1. Sleep and wake (`experiments/sleep-wake.ts`): 6/6 checks pass
@@ -131,9 +132,10 @@ show orders of magnitude, not production performance.
 - An actor sleeps about 1.0 s after its last connection closes (with
   `sleepTimeout` 1 s). SQLite data survives sleep; `c.vars` (presence) is reset.
 - An open connection keeps an actor awake (no sleep in 4x the timeout).
-- Client round trip, p50 / p95: create a new actor **22 / 35 ms**, wake a
-  sleeping one **23 / 28 ms**, call an awake one **7.5 / 10 ms**. So a wake costs
-  about 15 ms more than a call to an awake actor.
+- Client round trip, p50 / p95 over 30 actors: create a new actor
+  **22–24 / 31–35 ms**, wake a sleeping one **23–24 / 28–35 ms**, call an awake
+  one **7.5 / 10 ms** (ranges cover two runs). So a wake costs about 15 ms more
+  than a call to an awake actor.
 
 ### 2. Crash recovery (`experiments/crash-recovery.ts`): 19/19 checks pass
 
@@ -144,7 +146,7 @@ node starts on the same data, and nothing calls the job.
 |---|---|---|
 | Node crash, engine keeps running, watchdog 5 s | 2.2 s | ~19 s |
 | Machine crash (node + engine), watchdog 5 s | ~18 s | ~20 s |
-| Node crash, **no watchdog** (control) | 2.2 s | never: no step ran in the 60 s after restart; one request then finished it in 3.6 s |
+| Node crash, **no watchdog** (control) | 2.2 s | never: no step ran in the 60 s after restart; one request then finished it in 3.6–4.2 s |
 
 In both recovering scenarios the workflow did exactly what the docs promise:
 - completed steps (`load-job`, `fetch-messages`) were not rerun
@@ -168,10 +170,10 @@ after a clean stop or for a fresh engine.
 
 | 100 concurrent increments | Lost updates |
 |---|---|
-| SQL read, `await`, write (`incrementSqlNaive`) | **97** |
+| SQL read, `await`, write (`incrementSqlNaive`) | **96–97** |
 | Single `UPDATE … SET n = n + 1` | 0 |
 | Read + write in `db.transaction` | 0 |
-| `c.vars` read, `await`, write (`incrementVarsNaive`) | **84** |
+| `c.vars` read, `await`, write (`incrementVarsNaive`) | **84–86** |
 | `c.vars` change with no `await` in between | 0 |
 
 - **SQLite queue limit:** 500 concurrent writes to one actor: 134 applied, 366
@@ -180,21 +182,21 @@ after a clean stop or for a fresh engine.
   No write was half-applied. The same burst of in-memory updates all succeeds.
   So callers that burst into one actor need backpressure or retries, or the
   writes should be batched.
-- **Throughput:** about 165–180 actions/s per actor whether or not the action
+- **Throughput:** about 160–180 actions/s per actor whether or not the action
   writes to SQLite. That points at the per-actor call path, not SQLite.
-  Sequential durable write: p50 9.3 ms, p95 12 ms (round trip).
+  Sequential durable write: p50 9–12 ms, p95 12–16 ms (round trip).
 
 ### 4. Scheduling across downtime (`experiments/scheduling.ts`): 13/13 checks pass
 
 - A `schedule.after` that came due while the server was down fired
   **exactly once**, after a machine crash, a node crash and a clean stop. It
-  fired as soon as the actor could run again: about 0 s after ready for a
-  machine crash or clean stop, and about 6 s after ready for a node crash (the
-  engine first has to declare the old node dead).
+  fired soon after the server was back: 0–4 s after ready for a machine crash
+  or clean stop, and about 6 s after ready for a node crash (the engine first
+  has to declare the old node dead).
 - `cron.every` (5 s) with about 3 slots missed during downtime: **the missed
   slots were coalesced into one catch-up run**, then the 5 s cadence came back
-  exactly. No slot ran twice. The catch-up run came 0.4 s after ready on a node
-  crash, but about 18 s after ready on a machine crash.
+  exactly. No slot ran twice. The catch-up run came 0–0.4 s after ready on a
+  node crash, but 17–18 s after ready on a machine crash.
 - The digest's flush timer, due during a crash, still produced its summary
   after restart.
 

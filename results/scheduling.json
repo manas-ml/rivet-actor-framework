@@ -35,7 +35,7 @@
     {
       "name": "[machine-crash] missed cron slots are coalesced into one catch-up run",
       "pass": true,
-      "detail": "1 of ~3 missed slots ran"
+      "detail": "1 of ~4 missed slots ran"
     },
     {
       "name": "[machine-crash] the 5 s cadence comes back after restart",
@@ -69,27 +69,27 @@
     }
   ],
   "metrics": {
-    "after_machine-crash_restart_to_ready_ms": 18903,
-    "after_machine-crash_late_by_ms": 22416,
-    "after_machine-crash_fired_after_ready_ms": 26,
-    "after_node-crash_restart_to_ready_ms": 2208,
-    "after_node-crash_late_by_ms": 10599,
-    "after_node-crash_fired_after_ready_ms": 6029,
-    "after_clean-stop_restart_to_ready_ms": 2638,
-    "after_clean-stop_late_by_ms": 10928,
-    "after_clean-stop_fired_after_ready_ms": 25,
-    "cron_machine-crash_slots_in_downtime": 3,
+    "after_machine-crash_restart_to_ready_ms": 18670,
+    "after_machine-crash_late_by_ms": 24408,
+    "after_machine-crash_fired_after_ready_ms": 2043,
+    "after_node-crash_restart_to_ready_ms": 2206,
+    "after_node-crash_late_by_ms": 10605,
+    "after_node-crash_fired_after_ready_ms": 6033,
+    "after_clean-stop_restart_to_ready_ms": 2844,
+    "after_clean-stop_late_by_ms": 14289,
+    "after_clean-stop_fired_after_ready_ms": 4031,
+    "cron_machine-crash_slots_in_downtime": 4,
     "cron_machine-crash_missed_slots_run": 1,
-    "cron_machine-crash_first_fire_after_ready_ms": 18259,
+    "cron_machine-crash_first_fire_after_ready_ms": 17327,
     "cron_node-crash_slots_in_downtime": 3,
     "cron_node-crash_missed_slots_run": 1,
-    "cron_node-crash_first_fire_after_ready_ms": 419,
-    "duration_s": 259.44
+    "cron_node-crash_first_fire_after_ready_ms": 30,
+    "duration_s": 267.04
   },
   "notes": [
-    "[machine-crash] cron fires (scheduled -> fired, from crash): -5.3s->-5.3s, -0.3s->-0.3s, 4.7s->38.0s, 39.7s->39.7s, 44.7s->44.7s, 49.7s->49.7s, 54.7s->54.7s; ready at 19.8s",
-    "[node-crash] cron fires (scheduled -> fired, from crash): -5.2s->-5.2s, -0.2s->-0.2s, 4.8s->18.7s, 19.8s->19.8s, 24.8s->24.8s, 29.8s->29.8s, 34.8s->34.8s, 39.8s->39.8s, 44.8s->44.8s, 49.8s->49.8s; ready at 18.3s"
+    "[machine-crash] cron fires (scheduled -> fired, from crash): -5.1s->-5.1s, -0.1s->-0.1s, 4.9s->38.0s, 39.9s->39.9s, 44.9s->44.9s, 49.9s->49.9s, 54.9s->54.9s; ready at 20.7s",
+    "[node-crash] cron fires (scheduled -> fired, from crash): -5.2s->-5.2s, -0.2s->-0.2s, 4.8s->18.3s, 19.8s->19.8s, 24.8s->24.8s, 29.8s->29.8s, 34.8s->34.8s, 39.8s->39.8s, 44.8s->44.8s, 49.8s->49.8s; ready at 18.3s"
   ],
   "pass": true,
-  "ranAt": "2026-11-27T04:24:45.593Z"
+  "ranAt": "2026-11-27T04:38:04.765Z"
 }

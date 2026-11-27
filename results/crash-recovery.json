@@ -99,20 +99,20 @@
     }
   ],
   "metrics": {
-    "node_restart_to_ready_ms": 2208,
-    "node_ready_to_job_wake_ms": 14691,
-    "node_crash_to_summary_ms": 18767,
-    "machine_restart_to_ready_ms": 18073,
-    "machine_ready_to_job_wake_ms": -2239,
-    "machine_crash_to_summary_ms": 19898,
-    "nowatchdog_restart_to_ready_ms": 2209,
-    "nowatchdog_poke_to_done_ms": 3573,
-    "duration_s": 132.09
+    "node_restart_to_ready_ms": 2210,
+    "node_ready_to_job_wake_ms": 16700,
+    "node_crash_to_summary_ms": 19116,
+    "machine_restart_to_ready_ms": 18672,
+    "machine_ready_to_job_wake_ms": -2705,
+    "machine_crash_to_summary_ms": 19964,
+    "nowatchdog_restart_to_ready_ms": 2207,
+    "nowatchdog_poke_to_done_ms": 4242,
+    "duration_s": 133.74
   },
   "notes": [
     "[node] step runs before/after crash: load-job 1/0, fetch-messages 1/0, summarize 1/1, deliver 0/1, destroy 0/1",
     "[machine] step runs before/after crash: load-job 1/0, fetch-messages 1/0, summarize 1/1, deliver 0/1, destroy 0/1"
   ],
   "pass": true,
-  "ranAt": "2026-11-27T04:13:07.517Z"
+  "ranAt": "2026-11-27T04:33:14.437Z"
 }

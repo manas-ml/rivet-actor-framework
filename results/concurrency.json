@@ -5,7 +5,7 @@
     {
       "name": "incrementSqlNaive loses updates (the pitfall is real)",
       "pass": true,
-      "detail": "100 calls, final 3, lost 97"
+      "detail": "100 calls, final 4, lost 96"
     },
     {
       "name": "incrementSqlAtomic loses nothing",
@@ -20,7 +20,7 @@
     {
       "name": "incrementVarsNaive loses updates (the pitfall is real)",
       "pass": true,
-      "detail": "100 calls, final 16, lost 84"
+      "detail": "100 calls, final 14, lost 86"
     },
     {
       "name": "incrementVarsSync loses nothing",
@@ -39,28 +39,28 @@
     }
   ],
   "metrics": {
-    "incrementSqlNaive_lost_of_100": 97,
-    "incrementSqlNaive_ops_per_s": 162.19,
+    "incrementSqlNaive_lost_of_100": 96,
+    "incrementSqlNaive_ops_per_s": 165.3,
     "incrementSqlAtomic_lost_of_100": 0,
-    "incrementSqlAtomic_ops_per_s": 164.47,
+    "incrementSqlAtomic_ops_per_s": 161.89,
     "incrementSqlTransaction_lost_of_100": 0,
-    "incrementSqlTransaction_ops_per_s": 164.89,
-    "incrementVarsNaive_lost_of_100": 84,
-    "incrementVarsNaive_ops_per_s": 169.77,
+    "incrementSqlTransaction_ops_per_s": 160.94,
+    "incrementVarsNaive_lost_of_100": 86,
+    "incrementVarsNaive_ops_per_s": 164.8,
     "incrementVarsSync_lost_of_100": 0,
-    "incrementVarsSync_ops_per_s": 167.21,
+    "incrementVarsSync_ops_per_s": 160.85,
     "burst_incrementSqlAtomic_rejected_of_500": 366,
     "burst_incrementVarsSync_rejected_of_500": 0,
-    "sequential_write_ops_per_s": 103.61,
-    "sequential_write_p50_ms": 9.33,
-    "sequential_write_p95_ms": 11.93,
-    "sequential_noop_ops_per_s": 134.23,
-    "duration_s": 20.76
+    "sequential_write_ops_per_s": 81.18,
+    "sequential_write_p50_ms": 11.96,
+    "sequential_write_p95_ms": 15.56,
+    "sequential_noop_ops_per_s": 107.29,
+    "duration_s": 23.29
   },
   "notes": [
     "burst of 500 incrementSqlAtomic: 134 applied, rejected: {\"sqlite.transaction_queue_full\":366}",
     "burst of 500 incrementVarsSync: 500 applied, rejected: {}"
   ],
   "pass": true,
-  "ranAt": "2026-11-27T04:14:47.448Z"
+  "ranAt": "2026-11-27T04:33:37.723Z"
 }
