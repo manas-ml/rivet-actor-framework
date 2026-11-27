@@ -137,7 +137,7 @@ export async function run(): Promise<Report> {
 		const totalRetries = [...retries.values()].reduce((a, b) => a + b, 0);
 		report.metric("retried_calls", totalRetries);
 		report.note(`errors retried: ${JSON.stringify(Object.fromEntries(retries))}`);
-		report.check("every create and wake succeeded (with retries)", gaveUp === 0, `${gaveUp} gave up after 8 attempts`);
+		report.check("the local engine sustains 25 concurrent creates/wakes (8 attempts each)", gaveUp === 0, `${gaveUp} calls gave up after 8 attempts`);
 		report.note("Latencies are client round trips through the local gateway; `call_awake` is the floor that a create or wake adds to.");
 	} finally {
 		await server.shutdown();

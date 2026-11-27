@@ -1,17 +1,50 @@
 {
   "name": "density",
-  "title": "density",
+  "title": "Memory per actor; cold start and wake latency",
   "checks": [
     {
-      "name": "experiment ran to completion",
+      "name": "10,000 sleeping actors cost no node memory",
+      "pass": true,
+      "detail": "node 106 MB asleep vs 1599 MB awake, baseline 141 MB"
+    },
+    {
+      "name": "the local engine sustains 25 concurrent creates/wakes (8 attempts each)",
       "pass": false,
-      "detail": "Actor stopped before accepting the request."
+      "detail": "2222 gave up after 8 attempts"
     }
   ],
   "metrics": {
-    "duration_s": 90.86
+    "baseline_node_mb": 141.08,
+    "baseline_engine_and_services_mb": 88.9,
+    "lite_create_per_s": 16.17,
+    "lite_node_kb_per_actor": 240.95,
+    "lite_total_kb_per_actor": 554.7,
+    "lab_create_per_s": 12.87,
+    "lab_node_kb_per_actor": 52.47,
+    "lab_total_kb_per_actor": 122.15,
+    "create_new_p50_ms": 49.08,
+    "create_new_p99_ms": 121.34,
+    "call_awake_p50_ms": 14.15,
+    "call_awake_p99_ms": 53.42,
+    "disk_mb_for_10k_actors": 421.73,
+    "all_asleep_node_mb": 105.66,
+    "wake_sleeping_p50_ms": 49.04,
+    "wake_sleeping_p99_ms": 81.84,
+    "wake_minus_awake_p50_ms": 37.55,
+    "wake_sleeping_per_s": 19.43,
+    "retried_calls": 17875,
+    "duration_s": 855.31
   },
-  "notes": [],
+  "notes": [
+    "lite 1000 awake: node 468 MB, engine+services 463 MB",
+    "lite 2500 awake: node 896 MB, engine+services 965 MB",
+    "lite 5000 awake: node 1318 MB, engine+services 1621 MB",
+    "lab 1000 awake: node 1438 MB, engine+services 1364 MB",
+    "lab 2500 awake: node 1503 MB, engine+services 1728 MB",
+    "lab 5000 awake: node 1574 MB, engine+services 1961 MB",
+    "errors retried: {\"guard.actor_stopped_while_waiting\":17875}",
+    "Latencies are client round trips through the local gateway; `call_awake` is the floor that a create or wake adds to."
+  ],
   "pass": false,
-  "ranAt": "2026-11-27T04:53:34.480Z"
+  "ranAt": "2026-11-27T05:08:21.703Z"
 }

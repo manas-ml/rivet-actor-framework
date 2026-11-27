@@ -2,14 +2,15 @@
 
 A proof of concept for evaluating [Rivet Actors](https://github.com/rivet-dev/rivet)
 (`rivetkit` 3.1.1, TypeScript, local only). It is a small multi-tenant chat app
-that uses most of the framework's features. Later phases add experiments that
-measure Rivet's claims about durability, concurrency, fan-out and density.
+that uses most of the framework's features, plus experiments that measure
+Rivet's claims about durability, concurrency, fan-out and density.
+**Short version: see the [verdict](#verdict).**
 
 | Phase | Scope | Status |
 |---|---|---|
 | 1 | Actors, CLI client, tests | **Done** |
 | 2 | Data survives sleep, crash recovery, concurrency, scheduling across restarts | **Done**, see [Phase 2 results](#phase-2-results) |
-| 3 | Realtime fan-out, density and cold start, developer experience, findings write-up | Next |
+| 3 | Realtime fan-out, density and cold start, developer experience, findings write-up | **Done**, see [Phase 3 results](#phase-3-results) and the [verdict](#verdict) |
 
 ## Run it
 
@@ -32,11 +33,11 @@ npm run cli -- summaries acme general
 npm run cli -- rooms acme
 ```
 
-Phase 2 experiments (each starts its own isolated server, about 9 minutes in all):
+Experiments (each starts its own isolated server and writes `results/<name>.json`):
 
 ```sh
-npm run exp                      # all; writes results/<name>.json
-npm run exp -- crash-recovery    # or sleep-wake, concurrency, scheduling
+npm run exp -- crash-recovery    # or sleep-wake, concurrency, scheduling, fanout, density
+npm run exp                      # all six; about 25 minutes, density alone is ~15
 ```
 
 ## Actors
@@ -58,7 +59,7 @@ client ──connect──▶ room [tenant, room] ──consume──▶ rateLim
 | `rateLimiter` (`src/actors/rate-limiter.ts`) | `[tenant, userId]` | Fixed window done in one atomic `UPDATE … RETURNING`, so concurrent calls don't lose updates |
 | `digest` (`src/actors/digest.ts`) | `[tenant, roomId]` | A durable job queue in SQLite; batches are cut in a transaction; `c.schedule.after` flushes partial batches; `c.cron.every` retries stuck jobs; idempotent `ingest` and `completeBatch` |
 | `digestJob` (`src/actors/digest-job.ts`) | `[tenant, roomId, batchId]` | One-shot durable workflow (`load-job → fetch-messages → summarize → deliver → destroy`) that destroys itself when done; a watchdog cron wakes it so it resumes after a crash (see Phase 2) |
-| `lab` (`src/actors/lab.ts`) | any | Used only by the experiments: broken and correct counters, and probes that record when schedules and cron fire |
+| `lab`, `lite` (`src/actors/lab.ts`) | any | Used only by the experiments: broken and correct counters, probes that record when schedules and cron fire, and a minimal actor with no database |
 
 The summarizer (`src/summarizer.ts`) is a stub that only simulates LLM latency,
 so no API key is needed. Settings such as batch size, flush delay and rate limit
@@ -199,6 +200,137 @@ after a clean stop or for a fresh engine.
   node crash, but 17–18 s after ready on a machine crash.
 - The digest's flush timer, due during a crash, still produced its summary
   after restart.
+
+## Phase 3 results
+
+### 5. Fan-out (`experiments/fanout.ts`): 3/3 checks pass
+
+One room, N anonymous WebSocket listeners, one sender sending 20 messages
+100 ms apart. Latency runs from the sender's `sendMessage` call (which includes
+the rate-limit check and the SQLite insert) to each listener's event.
+
+| Listeners | Connect all | Latency p50 / p99 | Last listener, p50 / max | Server memory |
+|---|---|---|---|---|
+| 100 | 0.3 s | 20 / 41 ms | 22 / 41 ms | 258 MB |
+| 500 | 1.2 s | 23 / 34 ms | 28 / 35 ms | 343 MB |
+| 1,000 | 2.2 s | 27 / 43 ms | 36 / 47 ms | 413 MB |
+
+Every listener got every message, in order. Fan-out cost grows slowly: going
+from 100 to 1,000 listeners added about 7 ms at p50, and the server added about
+0.17 MB per connection. All listeners ran in one client process, so at 1,000 the
+client's own decoding is part of the measurement.
+
+### 6. Density and cold start (`experiments/density.ts`): 1/2 checks pass; **local engine, not representative**
+
+| | Measured locally | Rivet's claim |
+|---|---|---|
+| Memory per awake actor | node: ~240 KB (no database), node + engine: ~550 KB | 72 KB |
+| Memory per sleeping actor | none: 10,000 sleeping actors, node back to 106 MB (baseline 141 MB) | none |
+| Create a new actor (client round trip) | p50 49 ms, p99 121 ms; an awake call is p50 14 ms | 4.99 ms p99 cold start |
+| Wake a sleeping actor | p50 49 ms, p99 82 ms (about 38 ms over an awake call) | about 12 ms |
+| Create / wake throughput | about 13–20 per second | not stated |
+
+The local engine's storage layer could not keep up:
+- **Refusals:** at 100 concurrent creates it refused writes
+  (`Storage(Overloaded { retry_after_ms: 100, … write_refused })`), so new
+  actors' startup writes failed and they were stopped.
+- **Errors:** the client got "Actor stopped before accepting the request" or
+  `guard.actor_stopped_while_waiting`. Neither carries a retry hint, and the
+  client doesn't retry them.
+- **Even at 25 concurrent with retries:** 17,875 calls needed a retry and 2,222
+  gave up after 8 attempts.
+- **The engine's log says why:** a single flush slot, a 256-item keyed-work
+  cap, and an "sqlite session capacity reached (4000)" warning logged 46,271
+  times while waking actors. It suggests raising `depot.*` settings that the
+  docs don't cover.
+- **Not the disk:** it does about 2,800 synchronous 4 KB writes per second.
+
+The local engine is sized for development. It can't confirm or refute Rivet's
+density and cold-start numbers, which come from Rivet's own
+[benchmark](https://github.com/rivet-dev/bench-rivet-actors-vs-durable-objects)
+on cloud infrastructure. The lessons for us:
+- Repeat this experiment on a self-hosted or Rivet Cloud control plane before
+  relying on those numbers.
+- Any code that creates or wakes many actors at once needs a concurrency cap
+  and retries.
+- Memory per awake actor here was 3–8x the claim. The figures came from
+  sampling RSS while actors were being created, so they are rough.
+
+## Developer experience
+
+What it was like to build on, from Phases 1–3:
+
+- **Getting started is easy.** It's one npm package and a TypeScript file.
+  The local engine comes from npm, with no Docker and no account, and
+  `registry.start()` runs everything on port 6420.
+- **The programming model is small and fits the problem.** An actor is keys,
+  actions, events, SQLite, `c.vars`, schedules, cron and workflows. Each
+  chat-app concern mapped onto one of these without fighting the framework.
+- **Types are good for actions, weaker elsewhere.** Clients get typed actions
+  and return types across actors. Event payloads come back as `unknown` when
+  actors live in separate files, and circular calls need explicit return types.
+- **The docs lag the code.** 3.0 deprecated `c.state` and queues. Many guides,
+  examples and blog posts still use them, including the workflow examples that
+  feed workflows through queues, and the replacement for that is still "coming
+  soon".
+- **Surprises we only found by testing:**
+  - plain calls run the connection hooks
+  - interrupted workflows don't resume by themselves
+  - 128 concurrent SQLite operations is a hard limit per actor
+  - storage overload surfaces as a generic "internal error" or
+    "actor stopped" error with no retry hint
+  - recovery is slow after a crash: 7 s to declare a node dead, plus about
+    18 s for the embedded engine to restart after an unclean exit
+
+  None of these is in the docs' quickstarts.
+- **Testing is real but slow.** `setupTest` runs a real engine, which is good
+  for confidence. The 17 tests take about 30 s, fake timers don't drive the
+  scheduler, and isolating the engine took the work in `tests/isolated-engine.ts`.
+- **Logs are noisy.** Every handled `UserError` logs an "unhandled action
+  promise rejection" warning, and every unnamed SQLite transaction logs a
+  warning.
+- **Not evaluated:** the inspector and dashboard, OpenTelemetry tracing,
+  authentication with JWTs, deploying (Docker, Kubernetes, Rivet Cloud),
+  multi-node failover, and upgrades of running actors.
+
+## Verdict
+
+**Rivet Actors are a good fit for per-entity, stateful, realtime backends**
+(one actor per room, user, tenant, document or job). This PoC confirmed
+locally:
+- **Durability:** SQLite data survives sleep, crashes and restarts.
+- **Workflows:** a workflow resumes from its last completed step and reruns
+  only the step that was cut off.
+- **Schedules:** one-off schedules fire exactly once after downtime, and cron
+  folds missed runs into one catch-up run.
+- **Realtime:** fan-out to 1,000 WebSocket clients took about 27 ms p50, with
+  no message lost or out of order.
+- **Developer experience:** the model is small, and developers will be
+  productive quickly.
+
+Before production, plan for these:
+
+1. **Give every long-running workflow a wake source** (a watchdog cron, as in
+   `digestJob`). Rivet won't restart an interrupted actor on its own.
+2. **Make every action safe under interleaving.** Use one SQL statement, a
+   transaction, or no `await` between a read and its write. Naive code lost
+   96 of 100 updates.
+3. **Rate-limit and retry at callers.** One actor handles about 160–180
+   calls/s locally and rejects more than about 128 queued SQLite operations.
+   Creating or waking many actors at once overloads storage, and those errors
+   carry no retry hint.
+4. **Check density, cold start and failover on real infrastructure.** The
+   local engine can't measure them. Its numbers (about 240–550 KB per awake
+   actor, 49 ms p50 create, about 15 actors/s) are far from the claims, most
+   likely because of its development-sized storage settings.
+5. **Expect API churn.** 3.0 deprecated core APIs (state, queues), and the
+   replacement for feeding a running workflow isn't out yet. Pin versions
+   (`rivetkit` 3.1.1 here).
+
+Suggested next step: run `experiments/` against a self-hosted control plane
+(Docker or Kubernetes, with S3) with two nodes. That would measure density,
+cold start, the crash and failover timings, and what happens to a running
+actor during an upgrade, which a local engine can't show.
 
 ## Known gaps (on purpose, for now)
 
